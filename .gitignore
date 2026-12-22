@@ -46,3 +46,5 @@ next-env.d.ts
 # local tooling (kept on disk, not published)
 .claude/skills/
 aaecommercedesigntooling/
+.mcp.json
+CLAUDE.md
