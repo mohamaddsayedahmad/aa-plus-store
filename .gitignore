@@ -42,3 +42,7 @@ next-env.d.ts
 
 # sanity
 .sanity
+
+# local tooling (kept on disk, not published)
+.claude/skills/
+aaecommercedesigntooling/
