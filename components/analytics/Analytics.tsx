@@ -1,7 +1,7 @@
 "use client";
 
 import Script from "next/script";
-import { useEffect } from "react";
+import { hasAnalyticsConsent } from "@/lib/consent";
 
 declare global {
   interface Window {
@@ -70,8 +70,7 @@ export function GA4() {
 /** Fire analytics events only after consent */
 export function useAnalyticsEvent() {
   const track = (event: string, params?: Record<string, unknown>) => {
-    const consent = localStorage.getItem("aa-consent");
-    if (consent !== "accepted") return;
+    if (!hasAnalyticsConsent()) return;
     if (typeof window.fbq === "function") window.fbq("track", event, params);
     if (typeof window.gtag === "function") window.gtag("event", event, params);
   };

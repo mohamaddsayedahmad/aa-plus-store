@@ -1,4 +1,12 @@
 @import "tailwindcss";
+@plugin "@tailwindcss/typography";
+
+/* Font utilities (font-display, font-body). next/font sets --font-playfair and
+   --font-inter on <html>; `inline` makes each utility reference those directly. */
+@theme inline {
+  --font-display: var(--font-playfair), Georgia, serif;
+  --font-body: var(--font-inter), system-ui, sans-serif;
+}
 
 @layer base {
   :root {
@@ -9,8 +17,8 @@
     --line: #D9D6D1;
     --accent: #1A1A1A;
 
-    --font-display: "Playfair Display", Georgia, serif;
-    --font-body: "Inter", system-ui, sans-serif;
+    --font-display: var(--font-playfair), Georgia, serif;
+    --font-body: var(--font-inter), system-ui, sans-serif;
 
     --ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
     --duration-fast: 300ms;
@@ -154,6 +162,34 @@
   .btn-outline:hover:not(:disabled) {
     background: var(--ink);
     color: var(--bg);
+  }
+
+  /* Outline button for dark (ink) sections. A separate class because .btn-outline
+     sets its colours in this same layer and would override text-/border- utilities. */
+  .btn-outline-light {
+    background: transparent;
+    color: var(--bg);
+    border: 1px solid var(--bg);
+  }
+
+  .btn-outline-light:hover:not(:disabled) {
+    background: var(--bg);
+    color: var(--ink);
+  }
+
+  /* Rich text from Sanity (Portable Text) — typography plugin tuned to the palette */
+  html .prose {
+    --tw-prose-body: var(--ink-muted);
+    --tw-prose-headings: var(--ink);
+    --tw-prose-lead: var(--ink-muted);
+    --tw-prose-links: var(--ink);
+    --tw-prose-bold: var(--ink);
+    --tw-prose-counters: var(--ink-muted);
+    --tw-prose-bullets: var(--ink-muted);
+    --tw-prose-hr: var(--line);
+    --tw-prose-quotes: var(--ink);
+    --tw-prose-quote-borders: var(--line);
+    --tw-prose-captions: var(--ink-muted);
   }
 
   .btn:disabled {

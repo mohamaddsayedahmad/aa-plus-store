@@ -160,7 +160,7 @@ export default async function HomePage() {
           </p>
           <Link
             href="/shop"
-            className="btn btn-outline border-[var(--bg)] text-[var(--bg)] hover:bg-[var(--bg)] hover:text-[var(--ink)] mt-10 inline-flex focus-visible:outline-white"
+            className="btn btn-outline-light mt-10 inline-flex focus-visible:outline-white"
           >
             Explore the collection
           </Link>

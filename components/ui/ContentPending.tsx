@@ -18,12 +18,12 @@ export default function ContentPending({ settings, message }: ContentPendingProp
           href={`https://wa.me/${waNumber}`}
           target="_blank"
           rel="noopener noreferrer"
-          className="btn btn-primary mt-8"
+          className="not-prose btn btn-primary mt-8"
         >
           Message us on WhatsApp
         </a>
       ) : (
-        <Link href="/contact" className="btn btn-primary mt-8">
+        <Link href="/contact" className="not-prose btn btn-primary mt-8">
           Contact us
         </Link>
       )}

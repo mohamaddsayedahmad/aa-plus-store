@@ -172,7 +172,7 @@ export default function ProductPageClient({ product, exchangeRate, whatsAppNumbe
           {/* Price */}
           <div className="mt-4">
             {onSale && (
-              <span className="label-sm bg-[var(--bg)] px-2 py-1 inline-block mb-2">SALE</span>
+              <span className="label-sm bg-[var(--ink)] text-[var(--bg)] px-2 py-1 inline-block mb-2">SALE</span>
             )}
             <div className="flex items-baseline flex-wrap gap-x-3 gap-y-0.5">
               {onSale && (

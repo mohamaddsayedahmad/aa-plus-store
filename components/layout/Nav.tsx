@@ -14,16 +14,14 @@ const navLinks = [
   { label: "Contact", href: "/contact" },
 ];
 
-interface NavProps {
-  exchangeRate: number;
-}
-
-export default function Nav({ exchangeRate: _ }: NavProps) {
+export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
   const openCart = useCartStore((s) => s.openCart);
-  const totalItems = useCartStore((s) => s.totalItems);
+  // Subscribe to the count itself (a number), not the totalItems function, so the
+  // badge re-renders when the saved cart loads and whenever items change.
+  const count = useCartStore((s) => s.items.reduce((acc, i) => acc + i.qty, 0));
   const openSearch = useSearchStore((s) => s.openSearch);
   const prefersReduced = useReducedMotion();
 
@@ -54,8 +52,6 @@ export default function Nav({ exchangeRate: _ }: NavProps) {
     return () => document.removeEventListener("mousedown", handler);
   }, [menuOpen]);
 
-  const count = totalItems();
-
   return (
     <>
       <header
@@ -72,13 +68,9 @@ export default function Nav({ exchangeRate: _ }: NavProps) {
           <Link
             href="/"
             className="font-display text-lg font-bold tracking-tight shrink-0 focus-visible:outline-2"
-            aria-label="AA Store — Home"
+            aria-label="AA+ — Home"
           >
-            <span className="inline-flex items-center gap-1.5">
-              <SparkleIcon />
-              AA Store
-              <SparkleIcon />
-            </span>
+            AA+
           </Link>
 
           {/* Center nav — desktop */}
@@ -198,14 +190,6 @@ export default function Nav({ exchangeRate: _ }: NavProps) {
         )}
       </AnimatePresence>
     </>
-  );
-}
-
-function SparkleIcon() {
-  return (
-    <svg width="7" height="7" viewBox="0 0 8 8" fill="currentColor" aria-hidden className="opacity-50 shrink-0">
-      <path d="M4 0L4.9 3.1L8 4L4.9 4.9L4 8L3.1 4.9L0 4L3.1 3.1Z" />
-    </svg>
   );
 }
 

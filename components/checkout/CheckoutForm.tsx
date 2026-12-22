@@ -24,7 +24,7 @@ function generateIdempotencyKey() {
 
 export default function CheckoutForm({ deliveryZones, exchangeRate, codFeeUSD, whishEnabled }: CheckoutFormProps) {
   const router = useRouter();
-  const { items, subtotalUSD, clearCart } = useCartStore();
+  const { items, hydrated, subtotalUSD, clearCart } = useCartStore();
   const uid = useId();
 
   const [submitting, setSubmitting] = useState(false);
@@ -133,6 +133,10 @@ export default function CheckoutForm({ deliveryZones, exchangeRate, codFeeUSD, w
       setSubmitting(false);
     }
   };
+
+  if (!hydrated) {
+    return <div className="pt-28 pb-20" aria-busy="true" />;
+  }
 
   if (items.length === 0) {
     return (

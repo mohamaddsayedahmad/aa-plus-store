@@ -16,7 +16,7 @@ interface CartPageClientProps {
 }
 
 export default function CartPageClient({ exchangeRate, whatsAppNumber, checkoutMode }: CartPageClientProps) {
-  const { items, removeItem, updateQty } = useCartStore();
+  const { items, hydrated, removeItem, updateQty } = useCartStore();
   const track = useAnalyticsEvent();
 
   const subtotalUSD = items.reduce((acc, i) => acc + i.priceUSD * i.qty, 0);
@@ -27,7 +27,10 @@ export default function CartPageClient({ exchangeRate, whatsAppNumber, checkoutM
     <div className="max-w-[1440px] mx-auto px-6 md:px-10 pt-28 pb-20">
       <h1 className="font-display text-3xl md:text-4xl mb-12">Cart</h1>
 
-      {items.length === 0 ? (
+      {!hydrated ? (
+        // Saved cart is read after mount — avoid flashing "empty" in the meantime
+        <div className="py-20" aria-busy="true" />
+      ) : items.length === 0 ? (
         <div className="py-20 text-center">
           <p className="text-[var(--ink-muted)] mb-6">Your cart is empty.</p>
           <Link href="/shop" className="btn btn-primary">Shop now</Link>

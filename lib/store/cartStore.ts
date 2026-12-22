@@ -5,6 +5,8 @@ import type { CartItem, ProductSize } from "@/types";
 interface CartState {
   items: CartItem[];
   isOpen: boolean;
+  /** False until the saved cart has been read from localStorage (after mount). */
+  hydrated: boolean;
   addItem: (item: CartItem) => void;
   removeItem: (productId: string, color: string, size: ProductSize) => void;
   updateQty: (productId: string, color: string, size: ProductSize, qty: number) => void;
@@ -20,6 +22,7 @@ export const useCartStore = create<CartState>()(
     (set, get) => ({
       items: [],
       isOpen: false,
+      hydrated: false,
 
       addItem: (item) =>
         set((state) => {
@@ -93,6 +96,14 @@ export const useCartStore = create<CartState>()(
       name: "aa-plus-cart",
       storage: createJSONStorage(() => localStorage),
       partialize: (state) => ({ items: state.items }),
+      // The server always renders an empty cart. Reading localStorage while the
+      // store is created would make the first client render differ from that
+      // HTML (React hydration error #418), so rehydration is deferred until
+      // <CartHydration /> calls persist.rehydrate() after mount.
+      skipHydration: true,
+      onRehydrateStorage: () => () => {
+        useCartStore.setState({ hydrated: true });
+      },
     }
   )
 );

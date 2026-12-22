@@ -1,4 +1,4 @@
-export default function Loading() {
+export default function CheckoutLoading() {
   return (
     <div className="min-h-screen flex items-center justify-center">
       <span className="sr-only">Loading…</span>

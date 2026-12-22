@@ -102,12 +102,12 @@ export default function Hero({
     >
       {/* ─── DESKTOP ─────────────────────────────────────────────── */}
 
-      {/* [z-0] Split display wordmark — "AA" left · "STORE" right, model overlaps in center */}
+      {/* [z-0] Split display wordmark — "AA" left · large "+" right, model in the center */}
       <div
         aria-hidden
         className="hidden md:grid grid-cols-2 absolute inset-0 items-center pointer-events-none select-none z-0"
       >
-        {/* Left half: AA — centered in its half so it mirrors STORE */}
+        {/* Left half: AA — centered in its half so it mirrors the + */}
         <div className="flex items-center justify-center">
           <span
             className="font-display font-black leading-[0.85] text-[var(--ink)] whitespace-nowrap bg-[var(--bg)] px-[0.12em]"
@@ -117,13 +117,17 @@ export default function Hero({
           </span>
         </div>
 
-        {/* Right half: STORE — centered in its half */}
+        {/* Right half: large + — drawn as a cross because Playfair's "+" glyph is a
+            hairline at every weight; bar thickness matches the AA's thick stems */}
         <div className="flex items-center justify-center">
           <span
-            className="font-display font-black leading-[0.85] text-[var(--ink)] whitespace-nowrap bg-[var(--bg)] px-[0.12em]"
+            className="inline-flex text-[var(--ink)] bg-[var(--bg)] px-[0.12em]"
             style={{ fontSize: "clamp(80px, 10.5vw, 165px)" }}
           >
-            STORE
+            <svg viewBox="0 0 100 100" width="0.9em" height="0.9em" fill="currentColor">
+              <rect x="0" y="41" width="100" height="18" />
+              <rect x="41" y="0" width="18" height="100" />
+            </svg>
           </span>
         </div>
       </div>

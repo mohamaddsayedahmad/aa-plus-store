@@ -1,29 +1,20 @@
 import type { Metadata, Viewport } from "next";
 import { Playfair_Display, Inter } from "next/font/google";
-import { draftMode } from "next/headers";
 import "./globals.css";
-import LenisProvider from "@/components/providers/LenisProvider";
-import Nav from "@/components/layout/Nav";
-import Footer from "@/components/layout/Footer";
-import CartDrawer from "@/components/cart/CartDrawer";
-import SearchOverlay from "@/components/search/SearchOverlay";
-import ConsentBanner from "@/components/ui/ConsentBanner";
-import { VisualEditing } from "next-sanity/visual-editing";
-import { SanityLive } from "@/sanity/lib/live";
-import { sanityFetch } from "@/sanity/lib/fetch";
-import { siteSettingsQuery, allProductsQuery } from "@/sanity/lib/queries";
-import type { SiteSettings, Product } from "@/types";
 
+// Font variables are named after the typeface; globals.css maps them onto the
+// --font-display / --font-body theme tokens that generate the font-display and
+// font-body utilities.
 const playfairDisplay = Playfair_Display({
   subsets: ["latin"],
-  variable: "--font-display",
+  variable: "--font-playfair",
   display: "swap",
   weight: ["700", "800", "900"],
 });
 
 const inter = Inter({
   subsets: ["latin"],
-  variable: "--font-body",
+  variable: "--font-inter",
   display: "swap",
 });
 
@@ -47,49 +38,13 @@ export const viewport: Viewport = {
   initialScale: 1,
 };
 
-export default async function RootLayout({ children }: { children: React.ReactNode }) {
-  const { isEnabled: isDraftMode } = await draftMode();
-
-  const sanityConfigured =
-    process.env.NEXT_PUBLIC_SANITY_PROJECT_ID &&
-    process.env.NEXT_PUBLIC_SANITY_PROJECT_ID !== "placeholder";
-
-  const [settings, products] = sanityConfigured
-    ? await Promise.all([
-        sanityFetch<SiteSettings>({ query: siteSettingsQuery, revalidate: 3600 }).catch(() => null),
-        sanityFetch<Product[]>({ query: allProductsQuery, revalidate: 60 }).catch(() => []),
-      ])
-    : [null, []];
-
-  const exchangeRate = settings?.exchangeRate ?? 89500;
-  const whatsAppNumber = settings?.storeWhatsAppNumber ?? "";
-
+// Root layout is shared by the storefront and the embedded Sanity Studio, so it
+// holds only the document shell. Storefront chrome lives in app/(store)/layout.tsx.
+export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en" className={`${playfairDisplay.variable} ${inter.variable}`}>
       <body className="bg-[var(--bg)] text-[var(--ink)] font-body antialiased">
-        <LenisProvider>
-          <Nav exchangeRate={exchangeRate} />
-          <main id="main-content" className="min-h-screen">
-            {children}
-          </main>
-          <Footer settings={settings} />
-          <CartDrawer
-            exchangeRate={exchangeRate}
-            whatsAppNumber={whatsAppNumber}
-            checkoutMode={process.env.NEXT_PUBLIC_CHECKOUT_MODE ?? "whatsapp"}
-          />
-          <SearchOverlay products={products ?? []} exchangeRate={exchangeRate} />
-        </LenisProvider>
-        {process.env.NEXT_PUBLIC_CONSENT_REQUIRED === "true" && (
-          <ConsentBanner />
-        )}
-        {/* Visual Editing overlays — draft mode only, never rendered for public visitors */}
-        {isDraftMode && (
-          <>
-            <VisualEditing />
-            <SanityLive />
-          </>
-        )}
+        {children}
       </body>
     </html>
   );
