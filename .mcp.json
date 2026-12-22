@@ -6,6 +6,14 @@
       "env": {
         "API_KEY": "${MAGIC_API_KEY}"
       }
+    },
+    "higgsfield": {
+      "command": "npx",
+      "args": ["-y", "higgsfield-mcp"],
+      "env": {
+        "HF_API_KEY": "${HF_API_KEY}",
+        "HF_SECRET": "${HF_SECRET}"
+      }
     }
   }
 }
