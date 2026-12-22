@@ -9,7 +9,7 @@ import type { Brand, Product } from "@/types";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "Brands — AA+",
+  title: "Brands",
   description: "Shop by brand. Discover each label in the AA+ edit.",
   openGraph: { images: [{ url: "/og-default.jpg", width: 1200, height: 630 }] },
 };
@@ -72,10 +72,11 @@ export default async function BrandsPage() {
                   )}
 
                   {/* Scrim + label */}
-                  <div className="absolute inset-0 bg-gradient-to-t from-black/60 via-black/10 to-transparent" />
+                  {/* Scrim dark enough for white text to meet 4.5:1 even over a white photo */}
+                  <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
                   <div className="absolute bottom-0 left-0 right-0 p-5 text-white">
                     <p className="font-display text-2xl leading-none">{brand.name}</p>
-                    <p className="label-sm mt-1 text-white/70">
+                    <p className="label-sm mt-1 text-white">
                       {count > 0 ? `${count} PIECE${count !== 1 ? "S" : ""}` : "COMING SOON"}
                     </p>
                   </div>

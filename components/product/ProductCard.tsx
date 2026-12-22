@@ -3,7 +3,6 @@
 import Image from "next/image";
 import Link from "next/link";
 import { useState } from "react";
-import { motion } from "framer-motion";
 import { urlFor } from "@/sanity/lib/image";
 import { formatPrice } from "@/lib/formatPrice";
 import { getEffectivePrice, isOnSale } from "@/lib/salePrice";
@@ -38,13 +37,15 @@ export default function ProductCard({ product, exchangeRate, priority = false }:
   return (
     <Link
       href={`/product/${product.slug.current}`}
-      className={`group block focus-visible:outline-2 ${allSoldOut ? "opacity-60" : ""}`}
+      className="group block focus-visible:outline-2"
       onMouseEnter={() => setHovered(true)}
       onMouseLeave={() => setHovered(false)}
-      aria-label={`${product.brand?.name} ${product.name} — ${primary}`}
+      aria-label={`${product.brand?.name} ${product.name} — ${primary}${allSoldOut ? " — sold out" : ""}`}
     >
       {/* Image area */}
       <div className="relative aspect-[4/5] bg-[var(--surface)] overflow-hidden mb-3">
+        {/* Sold out: dim only the imagery; text below keeps full contrast */}
+        <div className={`absolute inset-0 ${allSoldOut ? "opacity-50 grayscale" : ""}`}>
         {img1 ? (
           <>
             <Image
@@ -79,6 +80,7 @@ export default function ProductCard({ product, exchangeRate, priority = false }:
         ) : (
           <div className="w-full h-full bg-[var(--line)]" />
         )}
+        </div>
 
         {onSale && !allSoldOut && (
           <div className="absolute top-3 left-3">

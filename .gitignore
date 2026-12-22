@@ -28,8 +28,10 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
-# env files (can opt-in for committing if needed)
-.env*.local
+# env files — never commit secrets; .env.example is the documented template
+.env
+.env*
+!.env.example
 
 # vercel
 .vercel

@@ -9,6 +9,9 @@ import { formatPrice } from "@/lib/formatPrice";
 import { urlFor } from "@/sanity/lib/image";
 import { buildWhatsAppCartUrl } from "@/lib/whatsapp";
 import { useAnalyticsEvent } from "@/components/analytics/Analytics";
+import { useFocusTrap } from "@/lib/useFocusTrap";
+import CartSyncNotice from "@/components/cart/CartSyncNotice";
+import { confirmPricesBeforeOrder, useCartReadyToOrder, useCartSync } from "@/components/cart/useCartSync";
 import type { ProductSize } from "@/types";
 
 interface CartDrawerProps {
@@ -20,23 +23,17 @@ interface CartDrawerProps {
 export default function CartDrawer({ exchangeRate, whatsAppNumber, checkoutMode }: CartDrawerProps) {
   const { items, isOpen, closeCart, removeItem, updateQty } = useCartStore();
   const closeRef = useRef<HTMLButtonElement>(null);
+  const drawerRef = useRef<HTMLDivElement>(null);
   const prefersReduced = useReducedMotion();
 
-  // Focus trap
-  useEffect(() => {
-    if (isOpen) {
-      setTimeout(() => closeRef.current?.focus(), 50);
-    }
-  }, [isOpen]);
+  // Focus starts on the close button, Tab stays in the drawer, Esc closes, focus returns
+  useFocusTrap(drawerRef, isOpen, { onEscape: closeCart, initialFocus: closeRef });
 
-  // Esc to close
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) closeCart();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [isOpen, closeCart]);
+  // Confirm prices and stock with Sanity whenever the drawer is open
+  useCartSync(isOpen);
+  const pricesConfirmed = useCartReadyToOrder();
+  // "Checking prices…" only while a check is pending; after a failure the notice offers a retry
+  const checkingPrices = useCartStore((s) => s.syncStatus === "idle" || s.syncStatus === "syncing");
 
   // Lock scroll
   useEffect(() => {
@@ -68,6 +65,7 @@ export default function CartDrawer({ exchangeRate, whatsAppNumber, checkoutMode 
 
           {/* Drawer */}
           <motion.div
+            ref={drawerRef}
             role="dialog"
             aria-modal="true"
             aria-label="Shopping cart"
@@ -208,19 +206,23 @@ export default function CartDrawer({ exchangeRate, whatsAppNumber, checkoutMode 
                     : "Delivery calculated at checkout."}
                 </p>
 
-                {/* Primary CTA */}
+                <CartSyncNotice />
+
+                {/* Primary CTA — only once prices and stock are confirmed with Sanity */}
                 {checkoutMode === "whatsapp" ? (
                   <button
                     onClick={() => {
-                      const url = buildWhatsAppCartUrl(items, exchangeRate, whatsAppNumber);
+                      if (!confirmPricesBeforeOrder()) return;
+                      // Read the store at click time so the message uses the just-confirmed prices
+                      const url = buildWhatsAppCartUrl(useCartStore.getState().items, exchangeRate, whatsAppNumber);
                       track("Contact");
                       window.open(url, "_blank", "noopener,noreferrer");
                     }}
-                    disabled={hasUnavailable}
-                    className={`btn btn-primary w-full justify-center mb-3 ${hasUnavailable ? "opacity-40 pointer-events-none" : ""}`}
-                    aria-disabled={hasUnavailable}
+                    disabled={hasUnavailable || !pricesConfirmed}
+                    className={`btn btn-primary w-full justify-center mb-3 ${hasUnavailable || !pricesConfirmed ? "opacity-40 pointer-events-none" : ""}`}
+                    aria-disabled={hasUnavailable || !pricesConfirmed}
                   >
-                    Order on WhatsApp
+                    {checkingPrices && !hasUnavailable ? "Checking prices…" : "Order on WhatsApp"}
                   </button>
                 ) : (
                   <Link

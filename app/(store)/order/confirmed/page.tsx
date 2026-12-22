@@ -1,32 +1,49 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { motion, useReducedMotion } from "framer-motion";
 import { buildWhatsAppOrderUrl } from "@/lib/whatsapp";
 import type { Order } from "@/types";
 
+const ORDER_KEY = "aa-last-order";
+const noSubscribe = () => () => {};
+function readStoredOrder(): string | null {
+  try {
+    return sessionStorage.getItem(ORDER_KEY);
+  } catch {
+    return null;
+  }
+}
+
 export default function OrderConfirmedPage() {
   const router = useRouter();
   const prefersReduced = useReducedMotion();
-  const [order, setOrder] = useState<Order | null>(null);
-  const [whatsAppNumber, setWhatsAppNumber] = useState("96100000000");
+  // "unknown" during server render / hydration; sessionStorage is read on the client.
+  const stored = useSyncExternalStore(noSubscribe, readStoredOrder, () => "unknown");
+  const order = useMemo<Order | null>(() => {
+    if (!stored || stored === "unknown") return null;
+    try {
+      return JSON.parse(stored) as Order;
+    } catch {
+      return null;
+    }
+  }, [stored]);
+  // No fake fallback number: until settings load, wa.me opens without a recipient.
+  const [whatsAppNumber, setWhatsAppNumber] = useState("");
 
   useEffect(() => {
-    const stored = sessionStorage.getItem("aa-last-order");
-    if (!stored) {
+    if (stored === "unknown") return;
+    if (!order) {
       router.replace("/shop");
       return;
     }
-    setOrder(JSON.parse(stored));
-
-    // Fetch store WhatsApp number from settings
     fetch("/api/settings")
       .then((r) => r.json())
       .then((d) => { if (d.storeWhatsAppNumber) setWhatsAppNumber(d.storeWhatsAppNumber); })
       .catch(() => {});
-  }, [router]);
+  }, [stored, order, router]);
 
   if (!order) return null;
 

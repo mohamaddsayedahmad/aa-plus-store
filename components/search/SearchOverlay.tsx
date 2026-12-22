@@ -8,6 +8,8 @@ import { useSearchStore } from "@/lib/store/searchStore";
 import { formatPrice } from "@/lib/formatPrice";
 import { getEffectivePrice, isOnSale } from "@/lib/salePrice";
 import { urlFor } from "@/sanity/lib/image";
+import { matchesQuery } from "@/lib/shopFilters";
+import { useFocusTrap } from "@/lib/useFocusTrap";
 import type { Product } from "@/types";
 
 interface SearchOverlayProps {
@@ -18,19 +20,11 @@ interface SearchOverlayProps {
 export default function SearchOverlay({ products, exchangeRate }: SearchOverlayProps) {
   const { isOpen, query, setQuery, closeSearch } = useSearchStore();
   const inputRef = useRef<HTMLInputElement>(null);
+  const dialogRef = useRef<HTMLDivElement>(null);
   const prefersReduced = useReducedMotion();
 
-  useEffect(() => {
-    if (isOpen) setTimeout(() => inputRef.current?.focus(), 50);
-  }, [isOpen]);
-
-  useEffect(() => {
-    const handler = (e: KeyboardEvent) => {
-      if (e.key === "Escape" && isOpen) closeSearch();
-    };
-    document.addEventListener("keydown", handler);
-    return () => document.removeEventListener("keydown", handler);
-  }, [isOpen, closeSearch]);
+  // Focus the input on open, keep Tab inside the overlay, Esc closes, focus returns to the trigger
+  useFocusTrap(dialogRef, isOpen, { onEscape: closeSearch, initialFocus: inputRef });
 
   useEffect(() => {
     if (isOpen) document.body.style.overflow = "hidden";
@@ -38,23 +32,18 @@ export default function SearchOverlay({ products, exchangeRate }: SearchOverlayP
     return () => { document.body.style.overflow = ""; };
   }, [isOpen]);
 
-  const results = useMemo(() => {
-    if (!query.trim()) return [];
-    const q = query.toLowerCase();
-    return products
-      .filter(
-        (p) =>
-          p.name.toLowerCase().includes(q) ||
-          p.brand?.name?.toLowerCase().includes(q) ||
-          p.category?.toLowerCase().includes(q)
-      )
-      .slice(0, 8);
-  }, [query, products]);
+  // Same matcher as /shop?q= so "View all results" shows exactly these pieces
+  const matches = useMemo(
+    () => (query.trim() ? products.filter((p) => matchesQuery(p, query)) : []),
+    [query, products]
+  );
+  const results = matches.slice(0, 8);
 
   return (
     <AnimatePresence>
       {isOpen && (
         <motion.div
+          ref={dialogRef}
           role="dialog"
           aria-modal="true"
           aria-label="Search"
@@ -140,14 +129,14 @@ export default function SearchOverlay({ products, exchangeRate }: SearchOverlayP
                   })}
                 </div>
 
-                {results.length >= 8 && (
+                {matches.length > 0 && (
                   <div className="mt-8">
                     <Link
-                      href={`/shop?q=${encodeURIComponent(query)}`}
+                      href={`/shop?q=${encodeURIComponent(query.trim())}`}
                       onClick={closeSearch}
                       className="label text-[var(--ink-muted)] hover:text-[var(--ink)] transition-colors focus-visible:outline-2"
                     >
-                      View all results in Shop →
+                      View all {matches.length} result{matches.length !== 1 ? "s" : ""} in Shop →
                     </Link>
                   </div>
                 )}

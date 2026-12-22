@@ -56,6 +56,7 @@ export default defineType({
     defineField({
       name: "sizeGuide",
       title: "Size Guide",
+      description: "Shown in the size-guide popup on product pages. Outerwear uses the Tops table when its own is empty; built-in tables are used when a table is empty.",
       type: "object",
       fields: [
         {

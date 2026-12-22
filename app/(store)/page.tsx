@@ -17,7 +17,8 @@ import { urlFor } from "@/sanity/lib/image";
 export const revalidate = 60;
 
 export const metadata: Metadata = {
-  title: "AA+ — Curated Luxury Menswear Lebanon",
+  // absolute: the root layout template would otherwise append a second "— AA+"
+  title: { absolute: "AA+ — Curated Luxury Menswear Lebanon" },
   description: "Curated luxury menswear. Nothing excess — only the pieces that matter. Shop in Lebanon.",
 };
 
@@ -40,6 +41,9 @@ export default async function HomePage() {
 
   return (
     <>
+      {/* The page's single h1 — the hero's wordmark and headline are visual elements */}
+      <h1 className="sr-only">AA+ — Curated luxury menswear in Lebanon</h1>
+
       {/* Hero */}
       <Hero
         brands={brands}
@@ -81,7 +85,7 @@ export default async function HomePage() {
                       </div>
                     )}
                     <div className="absolute inset-0 flex items-end p-4">
-                      <span className="label text-white mix-blend-difference">{brand.name.toUpperCase()}</span>
+                      <span className="label bg-[var(--bg)] text-[var(--ink)] px-2 py-1">{brand.name.toUpperCase()}</span>
                     </div>
                   </div>
                 </Link>
@@ -139,10 +143,11 @@ export default async function HomePage() {
                     ) : (
                       <div className="w-full h-full bg-[var(--line)]" />
                     )}
-                    <div className="absolute inset-0 bg-gradient-to-t from-black/40 to-transparent" />
+                    {/* Scrim dark enough for white text to meet 4.5:1 even over a white photo */}
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/80 via-black/30 to-transparent" />
                     <div className="absolute bottom-0 left-0 right-0 p-6 md:p-8">
                       <h3 className="font-display text-3xl md:text-4xl text-white">{label}</h3>
-                      <span className="label-sm text-white/80 mt-2 block">SHOP NOW →</span>
+                      <span className="label-sm text-white mt-2 block">SHOP NOW →</span>
                     </div>
                   </Link>
                 </FadeUp>

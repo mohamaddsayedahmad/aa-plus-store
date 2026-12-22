@@ -5,6 +5,7 @@ import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import { useCartStore } from "@/lib/store/cartStore";
 import { useSearchStore } from "@/lib/store/searchStore";
+import { useCloseAtDesktop, useFocusTrap } from "@/lib/useFocusTrap";
 
 const navLinks = [
   { label: "Shop", href: "/shop" },
@@ -18,6 +19,9 @@ export default function Nav() {
   const [scrolled, setScrolled] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef<HTMLDivElement>(null);
+  // Mobile menu: Tab stays inside, Esc closes, focus returns to the hamburger
+  useFocusTrap(menuRef, menuOpen, { onEscape: () => setMenuOpen(false) });
+  useCloseAtDesktop(menuOpen, () => setMenuOpen(false));
   const openCart = useCartStore((s) => s.openCart);
   // Subscribe to the count itself (a number), not the totalItems function, so the
   // badge re-renders when the saved cart loads and whenever items change.

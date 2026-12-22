@@ -80,13 +80,14 @@ export interface SiteSettings {
   termsConditions?: unknown;
 }
 
+/** One measurement row of the Studio size guide. The 2XL column is stored as "XXL". */
 export interface SizeGuideRow {
   label: string;
-  S: string;
-  M: string;
-  L: string;
-  XL: string;
-  "2XL": string;
+  S?: string;
+  M?: string;
+  L?: string;
+  XL?: string;
+  XXL?: string;
 }
 
 export interface SizeGuide {

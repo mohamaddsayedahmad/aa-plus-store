@@ -27,7 +27,11 @@ export default function Hero({
 }: HeroProps) {
   const prefersReduced = useReducedMotion();
   const [currentIdx, setCurrentIdx] = useState(0);
-  const [paused, setPaused] = useState(false);
+  const [paused, setPaused] = useState(false); // hover / keyboard focus inside the hero
+  // Pause button: null = no choice yet (hover/focus pause applies), true = paused,
+  // false = explicitly playing (overrides hover/focus so Play works by keyboard and touch)
+  const [userPaused, setUserPaused] = useState<boolean | null>(null);
+  const running = userPaused === false || (userPaused === null && !paused);
   const pieceRef = useRef<HTMLDivElement>(null);
   const floatRef = useRef<gsap.core.Tween | null>(null);
 
@@ -51,10 +55,10 @@ export default function Hero({
 
   // Auto-advance
   useEffect(() => {
-    if (paused || prefersReduced || activeBrands.length <= 1) return;
+    if (!running || prefersReduced || activeBrands.length <= 1) return;
     const id = setInterval(() => goTo(currentIdx + 1), AUTO_ADVANCE_MS);
     return () => clearInterval(id);
-  }, [currentIdx, paused, prefersReduced, activeBrands.length, goTo]);
+  }, [currentIdx, running, prefersReduced, activeBrands.length, goTo]);
 
   // Gentle float — desktop only, respects reduced-motion
   useEffect(() => {
@@ -99,6 +103,10 @@ export default function Hero({
       aria-label="Featured brand showcase"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget as Node | null)) setPaused(false);
+      }}
     >
       {/* ─── DESKTOP ─────────────────────────────────────────────── */}
 
@@ -215,26 +223,16 @@ export default function Hero({
         </div>
       )}
 
-      {/* [z-30] Brand nav dots — desktop, bottom-center */}
-      <div
-        className="hidden md:flex absolute bottom-8 left-1/2 -translate-x-1/2 z-30 items-center gap-3"
-        role="group"
-        aria-label="Brand navigation"
-      >
-        {activeBrands.map((brand, i) => (
-          <button
-            key={brand._id}
-            onClick={() => goTo(i)}
-            aria-label={`Go to ${brand.name}`}
-            aria-current={i === currentIdx ? "true" : undefined}
-            className={`h-px transition-all duration-[400ms] focus-visible:outline-2 ${
-              i === currentIdx
-                ? "w-8 bg-[var(--ink)]"
-                : "w-4 bg-[var(--line)] hover:bg-[var(--ink-muted)]"
-            }`}
-          />
-        ))}
-      </div>
+      {/* [z-30] Brand controls — desktop, bottom-center */}
+      <BrandControls
+        className="hidden md:flex absolute bottom-6 left-1/2 -translate-x-1/2 z-30"
+        brands={activeBrands}
+        currentIdx={currentIdx}
+        onSelect={goTo}
+        showPause={activeBrands.length > 1 && !prefersReduced}
+        paused={userPaused === true}
+        onTogglePause={() => setUserPaused((v) => v !== true)}
+      />
 
       {/* ─── MOBILE ──────────────────────────────────────────────── */}
       <div className="md:hidden flex flex-col items-center pt-24 pb-20 px-6 min-h-dvh">
@@ -309,27 +307,84 @@ export default function Hero({
           </div>
         )}
 
-        {/* Mobile nav dots */}
-        <div
-          className="flex items-center gap-3 mt-8"
-          role="group"
-          aria-label="Brand navigation"
-        >
-          {activeBrands.map((brand, i) => (
-            <button
-              key={brand._id}
-              onClick={() => goTo(i)}
-              aria-label={`Go to ${brand.name}`}
-              aria-current={i === currentIdx ? "true" : undefined}
-              className={`h-px transition-all duration-[400ms] focus-visible:outline-2 ${
-                i === currentIdx
-                  ? "w-8 bg-[var(--ink)]"
-                  : "w-4 bg-[var(--line)] hover:bg-[var(--ink-muted)]"
-              }`}
-            />
-          ))}
-        </div>
+        {/* Mobile brand controls */}
+        <BrandControls
+          className="flex mt-6"
+          brands={activeBrands}
+          currentIdx={currentIdx}
+          onSelect={goTo}
+          showPause={activeBrands.length > 1 && !prefersReduced}
+          paused={userPaused === true}
+          onTogglePause={() => setUserPaused((v) => v !== true)}
+        />
       </div>
     </section>
+  );
+}
+
+interface BrandControlsProps {
+  className: string;
+  brands: Brand[];
+  currentIdx: number;
+  onSelect: (idx: number) => void;
+  showPause: boolean;
+  paused: boolean;
+  onTogglePause: () => void;
+}
+
+/**
+ * Brand dots plus a pause/play button for the auto-advancing showcase (WCAG 2.2.2).
+ * Each dot is a 24×24px+ target around a thin visual line (WCAG 2.5.8); inactive
+ * lines use --ink-muted so they meet 3:1 against the background.
+ */
+function BrandControls({ className, brands, currentIdx, onSelect, showPause, paused, onTogglePause }: BrandControlsProps) {
+  if (brands.length <= 1) return null;
+  return (
+    <div className={`${className} items-center gap-1`} role="group" aria-label="Brand navigation">
+      {brands.map((brand, i) => (
+        <button
+          key={brand._id}
+          type="button"
+          onClick={() => onSelect(i)}
+          aria-label={`Go to ${brand.name}`}
+          aria-current={i === currentIdx ? "true" : undefined}
+          className="group h-8 min-w-8 px-1.5 flex items-center justify-center focus-visible:outline-2"
+        >
+          <span
+            aria-hidden
+            className={`block h-0.5 transition-all duration-[400ms] ${
+              i === currentIdx ? "w-8 bg-[var(--ink)]" : "w-4 bg-[var(--ink-muted)] group-hover:bg-[var(--ink)]"
+            }`}
+          />
+        </button>
+      ))}
+      {showPause && (
+        <button
+          type="button"
+          onClick={onTogglePause}
+          aria-label={paused ? "Play brand slideshow" : "Pause brand slideshow"}
+          className="ml-2 h-8 w-8 flex items-center justify-center rounded-full border border-[var(--ink-muted)] text-[var(--ink)] hover:border-[var(--ink)] transition-colors focus-visible:outline-2"
+        >
+          {paused ? <PlayIcon /> : <PauseIcon />}
+        </button>
+      )}
+    </div>
+  );
+}
+
+function PauseIcon() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden>
+      <rect x="1.5" y="1" width="2.5" height="8" />
+      <rect x="6" y="1" width="2.5" height="8" />
+    </svg>
+  );
+}
+
+function PlayIcon() {
+  return (
+    <svg width="10" height="10" viewBox="0 0 10 10" fill="currentColor" aria-hidden>
+      <path d="M2 1l7 4-7 4z" />
+    </svg>
   );
 }

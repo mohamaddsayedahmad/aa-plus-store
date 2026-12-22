@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState, useCallback, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
@@ -10,21 +10,32 @@ import { urlFor } from "@/sanity/lib/image";
 import { formatPrice } from "@/lib/formatPrice";
 import { getEffectivePrice, isOnSale } from "@/lib/salePrice";
 import { useAnalyticsEvent } from "@/components/analytics/Analytics";
-import type { Product, ProductSize } from "@/types";
+import { useFocusTrap } from "@/lib/useFocusTrap";
+import { resolveSizeTable, SIZE_COLUMNS } from "@/lib/sizeGuide";
+import type { Product, ProductSize, SizeGuide } from "@/types";
+
+const WHATSAPP_CHECKOUT = (process.env.NEXT_PUBLIC_CHECKOUT_MODE ?? "whatsapp") !== "full";
 
 interface ProductPageClientProps {
   product: Product;
   exchangeRate: number;
   whatsAppNumber?: string;
+  /** Site Settings → Size Guide from Studio; built-in tables are used when empty. */
+  sizeGuide?: SizeGuide | null;
 }
 
-export default function ProductPageClient({ product, exchangeRate, whatsAppNumber = "" }: ProductPageClientProps) {
+export default function ProductPageClient({ product, exchangeRate, whatsAppNumber = "", sizeGuide = null }: ProductPageClientProps) {
   const prefersReduced = useReducedMotion();
   const [selectedColor, setSelectedColor] = useState(product.colors?.[0]?.name ?? "");
   const [selectedSize, setSelectedSize] = useState<ProductSize | null>(null);
   const [activeImg, setActiveImg] = useState(0);
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [sizeGuideOpen, setSizeGuideOpen] = useState(false);
+  const lightboxRef = useRef<HTMLDivElement>(null);
+  const sizeGuideRef = useRef<HTMLDivElement>(null);
+  // Both overlays: focus moves in, Tab stays inside, Esc closes, focus returns to the opener
+  useFocusTrap(lightboxRef, lightboxOpen, { onEscape: () => setLightboxOpen(false) });
+  useFocusTrap(sizeGuideRef, sizeGuideOpen, { onEscape: () => setSizeGuideOpen(false) });
   const [openAccordion, setOpenAccordion] = useState<string | null>("Details");
   const [adding, setAdding] = useState(false);
   const addItem = useCartStore((s) => s.addItem);
@@ -290,7 +301,11 @@ export default function ProductPageClient({ product, exchangeRate, whatsAppNumbe
                 title: "Delivery & Returns",
                 content: (
                   <div className="text-sm text-[var(--ink-muted)] space-y-2">
-                    <p>Delivery across Lebanon. Fees calculated at checkout based on your area.</p>
+                    <p>
+                      {WHATSAPP_CHECKOUT
+                        ? "Delivery across Lebanon. The delivery fee for your area is confirmed on WhatsApp when you order."
+                        : "Delivery across Lebanon. Fees calculated at checkout based on your area."}
+                    </p>
                     <p>Payment accepted via Whish Money and Cash on Delivery.</p>
                     <p>For returns and exchanges, please contact us via WhatsApp.</p>
                   </div>
@@ -342,6 +357,7 @@ export default function ProductPageClient({ product, exchangeRate, whatsAppNumbe
       <AnimatePresence>
         {lightboxOpen && (
           <motion.div
+            ref={lightboxRef}
             className="fixed inset-0 z-50 bg-black/90 flex items-center justify-center"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -377,6 +393,7 @@ export default function ProductPageClient({ product, exchangeRate, whatsAppNumbe
       <AnimatePresence>
         {sizeGuideOpen && (
           <motion.div
+            ref={sizeGuideRef}
             className="fixed inset-0 z-50 bg-black/50 flex items-end md:items-center justify-center"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
@@ -400,17 +417,22 @@ export default function ProductPageClient({ product, exchangeRate, whatsAppNumbe
                   <CloseIcon />
                 </button>
               </div>
-              <SizeGuideTable category={product.category} />
+              <SizeGuideTable guide={sizeGuide} category={product.category} />
               <p className="text-xs text-[var(--ink-muted)] mt-6">
-                Fit varies by brand — message us if unsure.{" "}
-                <a
-                  href={`https://wa.me/${whatsAppNumber.replace(/\D/g, "")}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="underline hover:text-[var(--ink)] transition-colors"
-                >
-                  WhatsApp us
-                </a>
+                Fit varies by brand — message us if unsure.
+                {whatsAppNumber.replace(/\D/g, "") && (
+                  <>
+                    {" "}
+                    <a
+                      href={`https://wa.me/${whatsAppNumber.replace(/\D/g, "")}`}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      className="underline hover:text-[var(--ink)] transition-colors focus-visible:outline-2"
+                    >
+                      WhatsApp us
+                    </a>
+                  </>
+                )}
               </p>
             </motion.div>
           </motion.div>
@@ -420,35 +442,25 @@ export default function ProductPageClient({ product, exchangeRate, whatsAppNumbe
   );
 }
 
-function SizeGuideTable({ category }: { category: string }) {
-  const topsMeasurements = [
-    { label: "Chest (cm)", S: "88–92", M: "94–98", L: "100–104", XL: "106–110", "2XL": "112–116" },
-    { label: "Shoulder (cm)", S: "42", M: "43.5", L: "45", XL: "46.5", "2XL": "48" },
-    { label: "Length (cm)", S: "68", M: "70", L: "72", XL: "74", "2XL": "76" },
-  ];
-  const bottomsMeasurements = [
-    { label: "Waist (cm)", S: "74–78", M: "80–84", L: "86–90", XL: "92–96", "2XL": "98–102" },
-    { label: "Hip (cm)", S: "90–94", M: "96–100", L: "102–106", XL: "108–112", "2XL": "114–118" },
-    { label: "Inseam (cm)", S: "76", M: "78", L: "80", XL: "80", "2XL": "80" },
-  ];
-  const rows = category === "Bottoms" ? bottomsMeasurements : topsMeasurements;
+function SizeGuideTable({ guide, category }: { guide: SizeGuide | null; category: string }) {
+  const rows = resolveSizeTable(guide, category);
 
   return (
     <table className="w-full text-sm border-collapse">
       <thead>
         <tr className="border-b border-[var(--line)]">
-          <th className="text-left py-2 label-sm text-[var(--ink-muted)] font-normal">MEASUREMENT</th>
-          {["S", "M", "L", "XL", "2XL"].map((sz) => (
-            <th key={sz} className="py-2 label-sm text-[var(--ink-muted)] font-normal text-center">{sz}</th>
+          <th scope="col" className="text-left py-2 label-sm text-[var(--ink-muted)] font-normal">MEASUREMENT</th>
+          {SIZE_COLUMNS.map((sz) => (
+            <th key={sz} scope="col" className="py-2 label-sm text-[var(--ink-muted)] font-normal text-center">{sz}</th>
           ))}
         </tr>
       </thead>
       <tbody>
         {rows.map((row, i) => (
           <tr key={i} className="border-b border-[var(--line)]">
-            <td className="py-3 text-[var(--ink-muted)]">{row.label}</td>
-            {["S", "M", "L", "XL", "2XL"].map((sz) => (
-              <td key={sz} className="py-3 text-center">{row[sz as keyof typeof row]}</td>
+            <th scope="row" className="py-3 text-left font-normal text-[var(--ink-muted)]">{row.label}</th>
+            {SIZE_COLUMNS.map((sz) => (
+              <td key={sz} className="py-3 text-center">{row.values[sz]}</td>
             ))}
           </tr>
         ))}

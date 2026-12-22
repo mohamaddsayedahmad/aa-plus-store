@@ -1,7 +1,10 @@
 import { sanityFetch } from "@/sanity/lib/fetch";
 import { siteSettingsQuery } from "@/sanity/lib/queries";
 import type { SiteSettings } from "@/types";
+import type { Metadata } from "next";
 import CartPageClient from "@/components/cart/CartPageClient";
+
+export const metadata: Metadata = { title: "Cart" };
 
 export const revalidate = 3600;
 

@@ -7,6 +7,8 @@ import { formatPrice } from "@/lib/formatPrice";
 import { urlFor } from "@/sanity/lib/image";
 import { buildWhatsAppCartUrl } from "@/lib/whatsapp";
 import { useAnalyticsEvent } from "@/components/analytics/Analytics";
+import CartSyncNotice from "@/components/cart/CartSyncNotice";
+import { confirmPricesBeforeOrder, useCartReadyToOrder, useCartSync } from "@/components/cart/useCartSync";
 import type { ProductSize } from "@/types";
 
 interface CartPageClientProps {
@@ -18,6 +20,11 @@ interface CartPageClientProps {
 export default function CartPageClient({ exchangeRate, whatsAppNumber, checkoutMode }: CartPageClientProps) {
   const { items, hydrated, removeItem, updateQty } = useCartStore();
   const track = useAnalyticsEvent();
+  // Confirm prices and stock with Sanity while the cart page is open
+  useCartSync(true);
+  const pricesConfirmed = useCartReadyToOrder();
+  // "Checking prices…" only while a check is pending; after a failure the notice offers a retry
+  const checkingPrices = useCartStore((s) => s.syncStatus === "idle" || s.syncStatus === "syncing");
 
   const subtotalUSD = items.reduce((acc, i) => acc + i.priceUSD * i.qty, 0);
   const { primary: subtotalLBP, secondary: subtotalApprox } = formatPrice(subtotalUSD, exchangeRate);
@@ -129,18 +136,21 @@ export default function CartPageClient({ exchangeRate, whatsAppNumber, checkoutM
                 <p className="text-xs text-red-600 mb-4">Remove unavailable items before checking out.</p>
               )}
 
+              <CartSyncNotice />
+
               {checkoutMode === "whatsapp" ? (
                 <button
                   onClick={() => {
-                    const url = buildWhatsAppCartUrl(items, exchangeRate, whatsAppNumber);
+                    if (!confirmPricesBeforeOrder()) return;
+                    const url = buildWhatsAppCartUrl(useCartStore.getState().items, exchangeRate, whatsAppNumber);
                     track("Contact");
                     window.open(url, "_blank", "noopener,noreferrer");
                   }}
-                  disabled={hasUnavailable}
-                  className={`btn btn-primary w-full justify-center mb-3 ${hasUnavailable ? "opacity-40 pointer-events-none" : ""}`}
-                  aria-disabled={hasUnavailable}
+                  disabled={hasUnavailable || !pricesConfirmed}
+                  className={`btn btn-primary w-full justify-center mb-3 ${hasUnavailable || !pricesConfirmed ? "opacity-40 pointer-events-none" : ""}`}
+                  aria-disabled={hasUnavailable || !pricesConfirmed}
                 >
-                  Order on WhatsApp
+                  {checkingPrices && !hasUnavailable ? "Checking prices…" : "Order on WhatsApp"}
                 </button>
               ) : (
                 <Link

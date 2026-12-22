@@ -1,42 +1,16 @@
 "use client";
 
-import { useState, useEffect } from "react";
 import Link from "next/link";
-import { CONSENT_ACCEPTED_EVENT, CONSENT_STORAGE_KEY } from "@/lib/consent";
-
-// localStorage throws when site data is blocked; the choice then lasts for this page view only.
-function readConsent(): string | null {
-  try {
-    return localStorage.getItem(CONSENT_STORAGE_KEY);
-  } catch {
-    return null;
-  }
-}
-
-function saveConsent(value: "accepted" | "declined") {
-  try {
-    localStorage.setItem(CONSENT_STORAGE_KEY, value);
-  } catch {}
-}
+import { setConsent } from "@/lib/consent";
+import { useConsent } from "@/components/analytics/useConsent";
 
 export default function ConsentBanner() {
-  const [visible, setVisible] = useState(false);
+  // "unknown" until hydrated, so the banner never flashes for returning visitors.
+  const consent = useConsent();
+  const visible = consent === null;
 
-  useEffect(() => {
-    if (!readConsent()) setVisible(true);
-  }, []);
-
-  const accept = () => {
-    saveConsent("accepted");
-    setVisible(false);
-    // <ConsentedAnalytics /> listens for this and mounts Meta Pixel + GA4
-    window.dispatchEvent(new Event(CONSENT_ACCEPTED_EVENT));
-  };
-
-  const decline = () => {
-    saveConsent("declined");
-    setVisible(false);
-  };
+  const accept = () => setConsent("accepted"); // <ConsentedAnalytics /> re-renders and loads tags
+  const decline = () => setConsent("declined");
 
   if (!visible) return null;
 

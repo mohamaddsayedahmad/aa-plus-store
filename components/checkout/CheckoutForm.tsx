@@ -2,8 +2,11 @@
 
 import { useState, useId } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { useCartStore } from "@/lib/store/cartStore";
 import { formatPrice } from "@/lib/formatPrice";
+import CartSyncNotice from "@/components/cart/CartSyncNotice";
+import { confirmPricesBeforeOrder, useCartReadyToOrder, useCartSync } from "@/components/cart/useCartSync";
 import type { DeliveryZone, Order } from "@/types";
 
 interface CheckoutFormProps {
@@ -28,6 +31,9 @@ export default function CheckoutForm({ deliveryZones, exchangeRate, codFeeUSD, w
   const uid = useId();
 
   const [submitting, setSubmitting] = useState(false);
+  // Confirm prices and stock with Sanity before an order can be placed
+  useCartSync(true);
+  const pricesConfirmed = useCartReadyToOrder();
   const [error, setError] = useState<string | null>(null);
   const [idempKey] = useState(generateIdempotencyKey);
 
@@ -65,6 +71,15 @@ export default function CheckoutForm({ deliveryZones, exchangeRate, codFeeUSD, w
     // Basic validation
     if (!form.name.trim() || !form.phone.trim() || !form.area || !form.city.trim() || !form.address.trim()) {
       setError("Please fill in all required fields.");
+      return;
+    }
+
+    if (items.some((i) => i.inStock === false)) {
+      setError("Some items are no longer available. Remove them from your cart to continue.");
+      return;
+    }
+    if (!confirmPricesBeforeOrder()) {
+      setError("Checking current prices — please try again in a moment.");
       return;
     }
 
@@ -142,7 +157,7 @@ export default function CheckoutForm({ deliveryZones, exchangeRate, codFeeUSD, w
     return (
       <div className="pt-28 pb-20 text-center">
         <p className="text-[var(--ink-muted)] mb-6">Your cart is empty.</p>
-        <a href="/shop" className="btn btn-primary">Shop now</a>
+        <Link href="/shop" className="btn btn-primary">Shop now</Link>
       </div>
     );
   }
@@ -297,10 +312,12 @@ export default function CheckoutForm({ deliveryZones, exchangeRate, codFeeUSD, w
             </p>
           )}
 
+          <CartSyncNotice />
+
           {/* Submit */}
           <button
             type="submit"
-            disabled={submitting}
+            disabled={submitting || !pricesConfirmed}
             className="btn btn-primary w-full justify-center text-sm"
           >
             {submitting ? "Placing order…" : "Place order"}

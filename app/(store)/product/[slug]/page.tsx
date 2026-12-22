@@ -1,6 +1,5 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
-import Link from "next/link";
 import { sanityFetch } from "@/sanity/lib/fetch";
 import {
   productBySlugQuery,
@@ -83,7 +82,12 @@ export default async function ProductPage({ params }: { params: Promise<Params> 
   return (
     <>
       <ProductJsonLd product={product} exchangeRate={exchangeRate} siteUrl={siteUrl} />
-      <ProductPageClient product={product} exchangeRate={exchangeRate} whatsAppNumber={whatsAppNumber} />
+      <ProductPageClient
+        product={product}
+        exchangeRate={exchangeRate}
+        whatsAppNumber={whatsAppNumber}
+        sizeGuide={settings?.sizeGuide ?? null}
+      />
 
       {/* You may also like */}
       {relatedProducts?.length > 0 && (

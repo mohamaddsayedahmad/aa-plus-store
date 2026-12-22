@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useMemo } from "react";
+import { useState, useMemo, useRef } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import ProductCard from "@/components/product/ProductCard";
-import { getEffectivePrice } from "@/lib/salePrice";
+import { filterProducts, parseShopParams, type SortKey } from "@/lib/shopFilters";
+import { useCloseAtDesktop, useFocusTrap } from "@/lib/useFocusTrap";
 import type { Product, Brand, ProductCategory, ProductSize } from "@/types";
 
 interface ShopClientProps {
@@ -12,8 +13,6 @@ interface ShopClientProps {
   brands: Brand[];
   exchangeRate: number;
 }
-
-type SortKey = "newest" | "price_asc" | "price_desc" | "brand_az";
 
 const CATEGORIES: ProductCategory[] = ["Tops", "Bottoms", "Outerwear"];
 const SIZES: ProductSize[] = ["S", "M", "L", "XL", "2XL"];
@@ -24,13 +23,22 @@ export default function ShopClient({ products, brands, exchangeRate }: ShopClien
   const prefersReduced = useReducedMotion();
 
   const [filterPanelOpen, setFilterPanelOpen] = useState(false);
+  const filterPanelRef = useRef<HTMLDivElement>(null);
+  useFocusTrap(filterPanelRef, filterPanelOpen, { onEscape: () => setFilterPanelOpen(false) });
+  useCloseAtDesktop(filterPanelOpen, () => setFilterPanelOpen(false));
 
-  // URL is the single source of truth — no useState for filter state
-  const selectedBrands = searchParams.get("brand")?.split(",").filter(Boolean) ?? [];
-  const selectedCats   = searchParams.get("category")?.split(",").filter(Boolean) ?? [];
-  const selectedSizes  = searchParams.get("size")?.split(",").filter(Boolean) ?? [];
-  const sort           = (searchParams.get("sort") as SortKey) || "newest";
-  const inStockOnly    = searchParams.get("inStock") === "1";
+  // URL is the single source of truth — no useState for filter state.
+  // Parsed once per query string so the derived arrays are stable between renders.
+  const queryString = searchParams.toString();
+  const filters = useMemo(() => parseShopParams(queryString), [queryString]);
+  const {
+    query: searchQuery,
+    brands: selectedBrands,
+    categories: selectedCats,
+    sizes: selectedSizes,
+    sort,
+    inStockOnly,
+  } = filters;
 
   // Push a partial update to the URL without triggering a navigation loop
   function updateParams(patch: Record<string, string[] | string | null>) {
@@ -83,40 +91,19 @@ export default function ShopClient({ products, brands, exchangeRate }: ShopClien
   }
 
   const activeCount =
-    selectedBrands.length + selectedCats.length + selectedSizes.length + (inStockOnly ? 1 : 0);
+    (searchQuery ? 1 : 0) + selectedBrands.length + selectedCats.length + selectedSizes.length + (inStockOnly ? 1 : 0);
 
-  const filtered = useMemo(() => {
-    let result = products;
-    if (selectedBrands.length) {
-      result = result.filter((p) => selectedBrands.includes(p.brand?.slug?.current));
-    }
-    if (selectedCats.length) {
-      result = result.filter((p) => selectedCats.includes(p.category));
-    }
-    if (selectedSizes.length) {
-      result = result.filter((p) =>
-        p.availability?.some((v) => selectedSizes.includes(v.size) && v.inStock)
-      );
-    }
-    if (inStockOnly) {
-      result = result.filter((p) => p.availability?.some((v) => v.inStock));
-    }
-
-    switch (sort) {
-      case "price_asc":  return [...result].sort((a, b) => getEffectivePrice(a) - getEffectivePrice(b));
-      case "price_desc": return [...result].sort((a, b) => getEffectivePrice(b) - getEffectivePrice(a));
-      case "brand_az":   return [...result].sort((a, b) => (a.brand?.name ?? "").localeCompare(b.brand?.name ?? ""));
-      default:           return [...result].sort((a, b) => new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime());
-    }
-  }, [products, selectedBrands, selectedCats, selectedSizes, inStockOnly, sort]);
+  const filtered = useMemo(() => filterProducts(products, filters), [products, filters]);
 
   // "NEW IN" when ?sort=newest is explicit in the URL and no other filters are active
   const isNewIn =
-    searchParams.has("sort") && sort === "newest" &&
+    filters.sortExplicit && sort === "newest" && !searchQuery &&
     !selectedBrands.length && !selectedCats.length && !selectedSizes.length && !inStockOnly;
 
   const contextLabel =
-    selectedBrands.length === 1
+    searchQuery
+      ? `“${searchQuery}”`
+      : selectedBrands.length === 1
       ? brands.find((b) => b.slug.current === selectedBrands[0])?.name?.toUpperCase() ?? "SHOP ALL"
       : selectedCats.length === 1
       ? selectedCats[0].toUpperCase()
@@ -140,7 +127,7 @@ export default function ShopClient({ products, brands, exchangeRate }: ShopClien
             id="sort-select"
             value={sort}
             onChange={(e) => handleSort(e.target.value as SortKey)}
-            className="bg-transparent border-b border-[var(--line)] text-xs py-1 pr-6 pl-0 focus:outline-none cursor-pointer"
+            className="bg-transparent border-b border-[var(--line)] text-xs py-1 pr-6 pl-0 cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4"
           >
             <option value="newest">Newest</option>
             <option value="price_asc">Price ↑</option>
@@ -153,6 +140,9 @@ export default function ShopClient({ products, brands, exchangeRate }: ShopClien
       {/* Active filter chips */}
       {activeCount > 0 && (
         <div className="flex flex-wrap items-center gap-2 py-4 border-b border-[var(--line)]">
+          {searchQuery && (
+            <FilterChip label={`Search: ${searchQuery}`} onRemove={() => updateParams({ q: null })} />
+          )}
           {selectedBrands.map((s) => (
             <FilterChip
               key={s}
@@ -205,7 +195,7 @@ export default function ShopClient({ products, brands, exchangeRate }: ShopClien
             <select
               value={sort}
               onChange={(e) => handleSort(e.target.value as SortKey)}
-              className="bg-transparent label text-xs focus:outline-none cursor-pointer"
+              className="bg-transparent label text-xs cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4"
               aria-label="Sort products"
             >
               <option value="newest">SORT: NEWEST</option>
@@ -261,6 +251,7 @@ export default function ShopClient({ products, brands, exchangeRate }: ShopClien
               aria-hidden
             />
             <motion.div
+              ref={filterPanelRef}
               role="dialog"
               aria-modal="true"
               aria-label="Filters"
@@ -275,7 +266,7 @@ export default function ShopClient({ products, brands, exchangeRate }: ShopClien
                 <button
                   onClick={() => setFilterPanelOpen(false)}
                   aria-label="Close filters"
-                  className="p-1 hover:opacity-60"
+                  className="p-1 hover:opacity-60 focus-visible:outline-2"
                 >
                   <CloseIcon />
                 </button>
